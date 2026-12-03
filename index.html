@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>勤務表 自動作成ツール ｜ 看護師・准看護師・看護補助者の勤務表を、ボタンひとつで</title>
-<meta name="description" content="病棟の勤務表を自動で作成。希望休・夜勤の組み合わせ・必要人数・連勤上限を守った勤務表を数秒で。インストール不要、ブラウザだけで使えます。">
+<meta name="description" content="病棟の勤務表を自動で作成。希望休・夜勤の組み合わせ・必要人数・連勤や連休の上限、時短・パート・派遣・夜専の働き方（曜日固定・週に○回）まで守った勤務表を数秒で。インストール不要、ブラウザだけで使えます。">
 <style>
   :root{
     --ink:#1c2230; --sub:#5b6474; --line:#dfe3ea; --bg:#f6f7f9; --paper:#fff;
@@ -61,8 +61,15 @@
   .grid thead th{background:#f3f5f8;font-weight:400;color:var(--sub);line-height:1.1;font-size:11px}
   .grid th.sat{color:#1f5fd0;background:#e8f0ff}
   .grid th.sun{color:#d02020;background:#ffecec}
+  .grid th.xh{background:var(--acc);color:#fff;font-weight:700}
+  .grid th.nmh{width:118px}
+  body{overflow-x:hidden}
   .grid td.nm{text-align:left;padding:0 8px;white-space:nowrap;font-size:12px}
   .grid td.nm small{color:var(--sub);margin-right:6px}
+  .grid tr.xr td.nm{background:var(--acc);color:#fff;font-weight:700}
+  .grid tr.xr td.nm small{color:#dbe6fb}
+  .grid td.xh{box-shadow:inset 0 0 0 99px rgba(47,111,221,.12)}
+  .grid td.xc{box-shadow:inset 0 0 0 99px rgba(47,111,221,.28),inset 0 0 0 2px var(--acc);z-index:5}
   .grid td.k{font-weight:700;font-size:13px}
   .grid td.B,.grid td.C{color:var(--night)}
   .grid td.O{color:var(--pink)}
@@ -73,11 +80,16 @@
   .grid tr.cnt.first td{border-top:2px solid #b9c0cc}
   .grid td.fill{animation:pop .5s both}
   @keyframes pop{from{opacity:0;transform:scale(.6)}to{opacity:1;transform:none}}
+  .tip{position:absolute;left:60%;top:calc(100% + 4px);z-index:3;background:#1f2430;color:#fff;font-size:11.5px;font-weight:400;padding:2px 8px;border-radius:4px;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.25);pointer-events:none}
+  .hero .wrap>div{min-width:0}
+  .win{max-width:100%}
+  .win .scroll{overflow-x:auto}
   .win .chk{padding:8px 12px;font-size:12px;color:var(--ok);font-weight:700;border-top:1px solid var(--line)}
   .legend{display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:var(--sub);margin-top:12px;justify-content:center}
   .legend i{display:inline-block;vertical-align:middle;margin-right:5px}
   .legend .tri{width:0;height:0;border-style:solid;border-width:0 9px 9px 0;border-color:transparent var(--warn) transparent transparent}
   .legend .dot{width:7px;height:7px;border-radius:50%;background:#1f5fd0}
+  .legend .sq{width:11px;height:11px;border-radius:2px;background:rgba(47,111,221,.25);border:1.5px solid var(--acc)}
 
   /* movie */
   .movie{padding:0 0 72px}
@@ -114,15 +126,28 @@
   .feat li{padding-left:26px;position:relative;margin:8px 0;font-size:15px}
   .feat li::before{content:"";position:absolute;left:2px;top:9px;width:14px;height:8px;border-left:2.5px solid var(--acc);border-bottom:2.5px solid var(--acc);transform:rotate(-45deg)}
   .vis{background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:22px;box-shadow:0 10px 30px rgba(30,50,90,.07)}
+  .new{display:inline-block;font-size:11px;font-weight:700;color:#fff;background:var(--pink);border-radius:4px;padding:0 6px;margin-left:8px;vertical-align:2px;letter-spacing:.04em}
 
   /* rule list visual */
   .rules{display:grid;gap:10px}
   .rule{display:flex;align-items:center;gap:12px;border:1px solid var(--line);border-radius:10px;padding:10px 14px;font-size:14px}
   .rule .ic{flex:none;width:30px;height:30px;border-radius:8px;background:var(--acc-l);color:var(--acc);display:grid;place-items:center;font-weight:700;font-size:13px}
-  .seq{display:inline-flex;gap:4px;margin-left:auto}
-  .seq b{width:24px;height:24px;border:1px solid var(--line);border-radius:5px;display:grid;place-items:center;font-size:13px}
+  .seq{display:inline-flex;gap:4px;margin-left:auto;align-items:center;font-size:13px;color:var(--sub)}
+  .seq b{min-width:24px;height:24px;padding:0 4px;border:1px solid var(--line);border-radius:5px;display:grid;place-items:center;font-size:13px;color:var(--ink)}
 
-  /* wish calendar visual */
+  /* wish calendar (職員×日付の表。実際の希望休カレンダーと同じ形) */
+  .wg{border-collapse:collapse;width:100%;font-size:12px}
+  .wg th{background:#f3f5f8;color:var(--sub);font-weight:400;font-size:10.5px;line-height:1.15;height:30px;border:1px solid #e6e9ee}
+  .wg th.sat{color:#1f5fd0;background:#e8f0ff}.wg th.sun{color:#d02020;background:#ffecec}
+  .wg td{border:1px solid #edf0f4;height:26px;text-align:center;font-weight:700;position:relative}
+  .wg .who{text-align:left;font-weight:400;padding:0 6px;white-space:nowrap;width:104px;font-size:11.5px}
+  .wg .n{width:34px;font-weight:400;color:var(--sub);font-size:11px}
+  .wg td.O{color:var(--pink)}
+  .wg td.ng{outline:2px dashed #d93636;outline-offset:-4px}
+  .wg tr.sum td{background:#fafbfc;color:var(--sub);font-weight:400;font-size:11px}
+  .wg tr.sum.first td{border-top:2px solid #b9c0cc}
+  .wg tr.sum td.over{background:#ffe3e3;color:#d93636;font-weight:700}
+  .wg tr.sum td.who{font-size:10.5px}  /* wish calendar visual */
   .cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;font-size:12px;text-align:center}
   .cal .h{color:var(--sub);font-size:11px}
   .cal .d{border:1px solid var(--line);border-radius:6px;height:44px;padding:3px;position:relative;text-align:left;color:var(--sub);font-size:10px}
@@ -130,6 +155,21 @@
   .cal .d.hot{background:#fff1f1;border-color:#f3b8b8}
   .cal .d.late{outline:2px dashed var(--pink);outline-offset:-3px}
   .note{font-size:12px;color:var(--sub);margin-top:12px}
+  .guard{margin-top:14px;border:1px solid #f3d7a6;background:#fffaf0;border-radius:10px;padding:10px 12px;font-size:12.5px}
+  .guard b{color:#8a5a00}
+
+  /* work-style visual */
+  .wk{border-collapse:collapse;width:100%;font-size:12px}
+  .wk th{background:#f3f5f8;color:var(--sub);font-weight:400;font-size:11px;height:24px;border:1px solid #edf0f4}
+  .wk th.sat{color:#1f5fd0}.wk th.sun{color:#d02020}
+  .wk td{border:1px solid #edf0f4;height:28px;text-align:center;font-weight:700}
+  .wk td.who{text-align:left;font-weight:400;padding:0 8px;white-space:nowrap;width:132px;font-size:12px}
+  .wk td.who small{display:block;color:var(--sub);font-size:10.5px;line-height:1.2}
+  .wk td.B,.wk td.C{color:var(--night)}
+  .wk td.O{color:var(--pink)}
+  .wk td.D{color:#7a4b00}
+  .wk td.e{background:#fafbfc}
+  .wk td.no{background:repeating-linear-gradient(135deg,#fafbfc 0 5px,#f0f2f5 5px 10px)}
 
   /* two modes */
   .modes{display:grid;grid-template-columns:1fr 1fr;gap:14px}
@@ -188,6 +228,13 @@
   .env p{font-size:13px;color:var(--sub);margin-top:6px}
   .env .big{font-size:26px;margin-bottom:8px;display:block}
 
+  /* usb flow */
+  .flow{display:grid;grid-template-columns:1fr auto 1fr auto 1fr;gap:14px;align-items:center;margin-top:40px}
+  .flow .box{background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:18px 18px 16px;font-size:14px}
+  .flow .box b{display:block;font-size:15px;margin-bottom:4px}
+  .flow .box span{color:var(--sub);font-size:13px}
+  .flow .to{font-size:22px;color:var(--acc);font-weight:700}
+
   /* faq */
   .faq{max-width:800px;margin:0 auto}
   details{border-bottom:1px solid var(--line);padding:18px 4px}
@@ -197,7 +244,9 @@
   summary::before{content:"Q";color:var(--acc);font-weight:700}
   summary::after{content:"＋";margin-left:auto;color:var(--sub);font-weight:400}
   details[open] summary::after{content:"－"}
-  details p{color:var(--sub);margin:10px 0 0 26px;font-size:15px}
+  details p,details ol{color:var(--sub);margin:10px 0 0 26px;font-size:15px}
+  details ol{padding-left:20px;line-height:1.8}
+  details ul.keys{color:var(--sub);margin:10px 0 0 26px;font-size:15px;padding-left:20px;line-height:2}
 
   /* final cta */
   .final{background:var(--acc);color:#fff;text-align:center;padding:80px 0}
@@ -219,15 +268,24 @@
     .env{grid-template-columns:1fr 1fr}
     .env div:nth-child(2){border-right:none}
     .env div:nth-child(-n+2){border-bottom:1px solid var(--line)}
+    .flow{grid-template-columns:1fr}
+    .flow .to{transform:rotate(90deg);justify-self:center}
     section{padding:64px 0}
     .sh h2,.final h2{font-size:24px}
+    .tip{display:none}
   }
   @media (max-width:560px){
     .wrap{padding:0 16px}
     .steps,.env,.modes{grid-template-columns:1fr}
     .env div{border-right:none;border-bottom:1px solid var(--line)}
     .env div:last-child{border-bottom:none}
-    .grid .hide-s{display:none}
+    .grid .hide-s,.grid .role{display:none}
+    .grid th.nmh{width:86px}
+    .grid td.nm{padding:0 4px;font-size:11px}
+    .wk td.who{width:88px;white-space:normal}
+    .wk{font-size:11px}
+    .tip{left:auto;right:0}
+    .hero .tags{gap:6px 12px}
   }
   @media (prefers-reduced-motion:reduce){.grid td.fill{animation:none}html{scroll-behavior:auto}}
 </style>
@@ -239,11 +297,12 @@
     <a class="logo" href="#top"><i>勤</i>勤務表 自動作成ツール</a>
     <ul>
       <li><a href="#features">できること</a></li>
+      <li><a href="#workstyle">働き方に合わせる</a></li>
       <li><a href="#steps">使い方</a></li>
       <li><a href="#env">動作環境</a></li>
       <li><a href="#faq">よくある質問</a></li>
     </ul>
-    <a class="btn p sm" href="../public/index.html">アプリを開く</a>
+    <a class="btn p sm" href="https://yumeutsutsustudio-stack.github.io/shift/">アプリを開く</a>
   </div>
 </nav>
 
@@ -253,40 +312,40 @@
     <div>
       <span class="eyebrow">看護師・准看護師・看護補助者の勤務表に</span>
       <h1>毎月の勤務表づくりを、<br><em>ボタンひとつ</em>で。</h1>
-      <p class="lead">希望休、夜勤明けの組み合わせ、必要人数、連勤の上限。頭の中でパズルのように組んでいた条件を守って、勤務表を自動で作ります。手直しした部分はそのままに、何度でも作り直せます。</p>
+      <p class="lead">希望休、夜勤明けの翌日、必要人数、連勤・連休の上限。時短・パート・夜専の働き方まで。頭の中でパズルのように組んでいた条件を守って、勤務表を自動で作ります。手直しした部分はそのままに、何度でも作り直せます。</p>
       <div class="cta">
-        <a class="btn p" href="../public/index.html">▶ 今すぐ使ってみる</a>
+        <a class="btn p" href="https://yumeutsutsustudio-stack.github.io/shift/">▶ 今すぐ使ってみる</a>
         <a class="btn s" href="#features">できることを見る</a>
       </div>
-      <div class="tags"><span>インストール不要</span><span>ブラウザだけで動く</span><span>病院の記号のまま使える</span><span>Excel出力・印刷対応</span></div>
+      <div class="tags"><span>インストール不要</span><span>ネット接続なしでも動く</span><span>病院の記号のまま使える</span><span>Excelの希望表を取り込み</span><span>紙の希望はキーボードで打ち込み</span><span>Excel出力・印刷対応</span></div>
     </div>
 
-    <div>
+    <div style="position:relative">
       <div class="win" aria-label="勤務表の画面イメージ">
         <div class="bar"><b></b><b></b><b></b><span>勤務表 ― 3階東病棟</span></div>
         <div class="tool">
           <span class="gen">▶ 自動作成</span>
-          <span class="chip on">日</span><span class="chip" style="color:var(--night)">夜</span><span class="chip" style="color:var(--night)">明</span><span class="chip" style="color:var(--pink)">休</span><span class="chip" style="color:var(--pink)">有</span>
+          <span class="chip on">日</span><span class="chip" style="color:var(--night)">夜</span><span class="chip" style="color:var(--night)">明</span><span class="chip" style="color:var(--pink)">休</span><span class="chip" style="color:var(--pink)">有</span><span class="chip">短</span>
         </div>
-        <table class="grid">
+        <div class="scroll"><table class="grid">
           <thead>
-            <tr><th style="width:110px">氏名</th><th>1<br>月</th><th>2<br>火</th><th>3<br>水</th><th>4<br>木</th><th>5<br>金</th><th class="sat">6<br>土</th><th class="sun">7<br>日</th><th class="hide-s">8<br>月</th></tr>
+            <tr><th class="nmh">氏名</th><th>1<br>月</th><th>2<br>火</th><th class="xh">3<br>水</th><th>4<br>木</th><th>5<br>金</th><th class="sat">6<br>土</th><th class="sun">7<br>日</th><th class="hide-s">8<br>月</th></tr>
           </thead>
           <tbody>
-            <tr><td class="nm"><small>正</small>佐藤 美咲</td><td class="k fill">日</td><td class="k B fill" style="animation-delay:.05s">夜</td><td class="k C fill" style="animation-delay:.1s">明</td><td class="k O fill" style="animation-delay:.15s">休</td><td class="k fill" style="animation-delay:.2s">日</td><td class="k O lk wi">休</td><td class="k fill" style="animation-delay:.25s">日</td><td class="k fill hide-s" style="animation-delay:.3s">日</td></tr>
-            <tr><td class="nm"><small>正</small>鈴木 健太</td><td class="k B fill" style="animation-delay:.08s">夜</td><td class="k C fill" style="animation-delay:.13s">明</td><td class="k O fill" style="animation-delay:.18s">休</td><td class="k fill" style="animation-delay:.23s">日</td><td class="k fill" style="animation-delay:.28s">日</td><td class="k B fill" style="animation-delay:.33s">夜</td><td class="k C fill" style="animation-delay:.38s">明</td><td class="k O fill hide-s" style="animation-delay:.43s">休</td></tr>
-            <tr><td class="nm"><small>准</small>高橋 由美</td><td class="k O lk wi">有</td><td class="k fill" style="animation-delay:.16s">日</td><td class="k B fill" style="animation-delay:.21s">夜</td><td class="k C fill" style="animation-delay:.26s">明</td><td class="k O fill" style="animation-delay:.31s">休</td><td class="k fill" style="animation-delay:.36s">日</td><td class="k O fill" style="animation-delay:.41s">休</td><td class="k fill hide-s" style="animation-delay:.46s">日</td></tr>
-            <tr><td class="nm"><small>正</small>田中 直子</td><td class="k fill" style="animation-delay:.2s">日</td><td class="k fill" style="animation-delay:.25s">日</td><td class="k O fill" style="animation-delay:.3s">休</td><td class="k B fill" style="animation-delay:.35s">夜</td><td class="k C fill" style="animation-delay:.4s">明</td><td class="k O fill" style="animation-delay:.45s">休</td><td class="k B fill" style="animation-delay:.5s">夜</td><td class="k C fill hide-s" style="animation-delay:.55s">明</td></tr>
-            <tr><td class="nm"><small>補</small>伊藤 和也</td><td class="k fill" style="animation-delay:.24s">日</td><td class="k O fill" style="animation-delay:.29s">休</td><td class="k fill" style="animation-delay:.34s">日</td><td class="k fill" style="animation-delay:.39s">日</td><td class="k O lk">休</td><td class="k fill" style="animation-delay:.49s">日</td><td class="k fill" style="animation-delay:.54s">日</td><td class="k O fill hide-s" style="animation-delay:.59s">休</td></tr>
-            <tr class="cnt first"><td class="nm">日勤</td><td class="ok">3</td><td class="ok">2</td><td class="ok">1</td><td class="ok">2</td><td class="ok">2</td><td class="ok">2</td><td class="ok">2</td><td class="ok hide-s">2</td></tr>
+            <tr><td class="nm"><small>補</small>佐藤 美咲</td><td class="k fill">日</td><td class="k B fill" style="animation-delay:.05s">夜</td><td class="k C fill xh" style="animation-delay:.1s">明</td><td class="k O fill" style="animation-delay:.15s">休</td><td class="k fill" style="animation-delay:.2s">日</td><td class="k O lk wi">休</td><td class="k fill" style="animation-delay:.25s">日</td><td class="k fill hide-s" style="animation-delay:.3s">日</td></tr>
+            <tr class="xr"><td class="nm"><small>補</small>鈴木 健太</td><td class="k B fill xh" style="animation-delay:.08s">夜</td><td class="k C fill xh" style="animation-delay:.13s">明</td><td class="k O fill xc" style="animation-delay:.18s">休<span class="tip">鈴木 健太　1月3日(水)</span></td><td class="k fill xh" style="animation-delay:.23s">日</td><td class="k B fill xh" style="animation-delay:.28s">夜</td><td class="k C fill xh" style="animation-delay:.33s">明</td><td class="k O fill xh" style="animation-delay:.38s">休</td><td class="k fill hide-s xh" style="animation-delay:.43s">日</td></tr>
+            <tr><td class="nm"><small>補</small>高橋 由美</td><td class="k O lk wi">有</td><td class="k fill" style="animation-delay:.16s">日</td><td class="k B fill xh" style="animation-delay:.21s">夜</td><td class="k C fill" style="animation-delay:.26s">明</td><td class="k O fill" style="animation-delay:.31s">休</td><td class="k fill" style="animation-delay:.36s">日</td><td class="k O fill" style="animation-delay:.41s">休</td><td class="k fill hide-s" style="animation-delay:.46s">日</td></tr>
+            <tr><td class="nm"><small>補</small>田中 直子<span class="role" style="color:var(--sub);font-size:10px">（時短）</span></td><td class="k fill" style="animation-delay:.2s">短</td><td class="k fill" style="animation-delay:.25s">短</td><td class="k fill xh" style="animation-delay:.3s">短</td><td class="k fill" style="animation-delay:.35s">短</td><td class="k fill" style="animation-delay:.4s">短</td><td class="k O fill" style="animation-delay:.45s">休</td><td class="k O fill" style="animation-delay:.5s">休</td><td class="k fill hide-s" style="animation-delay:.55s">短</td></tr>
+            <tr><td class="nm"><small>補</small>伊藤 和也<span class="role" style="color:var(--sub);font-size:10px">（パート）</span></td><td class="k"></td><td class="k"></td><td class="k fill xh" style="animation-delay:.39s;color:#7a4b00">半</td><td class="k"></td><td class="k fill" style="animation-delay:.49s;color:#7a4b00">半</td><td class="k"></td><td class="k"></td><td class="k hide-s"></td></tr>
+            <tr class="cnt first"><td class="nm">日勤</td><td class="ok">3</td><td class="ok">2</td><td class="ok">1.5</td><td class="ok">2</td><td class="ok">2.5</td><td class="ok">2</td><td class="ok">1</td><td class="ok hide-s">3</td></tr>
           </tbody>
-        </table>
+        </table></div>
         <div class="chk">✓ チェック結果：問題はありません</div>
       </div>
       <div class="legend">
         <span><i class="tri"></i>手で入れた固定セル</span>
         <span><i class="dot"></i>希望休のある日</span>
-        <span><span style="color:var(--night);font-weight:700">夜→明→休</span> 夜勤の組み合わせ</span>
+        <span><i class="sq"></i>マウスを置いた人と日を十字で表示</span>
       </div>
     </div>
   </div>
@@ -295,7 +354,7 @@
 <!-- MOVIE -->
 <div class="movie">
   <div class="wrap">
-    <video src="movie.mp4?v=2"autoplay muted loop playsinline controls preload="auto" aria-label="勤務表 自動作成ツールの紹介動画"></video>
+    <video src="movie.mp4?v=2" autoplay muted loop playsinline controls preload="auto" aria-label="勤務表 自動作成ツールの紹介動画"></video>
   </div>
 </div>
 
@@ -308,7 +367,7 @@
     </div>
     <div class="pains">
       <div class="pain"><div class="q">休日の夜、自宅で勤務表を組んでいる</div><p>希望休と必要人数をにらめっこしながら、何時間もかけて1か月分を埋めていく。</p></div>
-      <div class="pain"><div class="q">1か所直すと、別の日の人数が足りなくなる</div><p>夜勤の翌日は明け、その次は休み。連勤も上限まで。1人動かすだけで全体が崩れる。</p></div>
+      <div class="pain"><div class="q">1か所直すと、別の日の人数が足りなくなる</div><p>夜勤の翌日は明け、その次は休み。連勤も連休も上限まで。時短や曜日の決まった人もいる。1人動かすだけで全体が崩れる。</p></div>
       <div class="pain"><div class="q">「なぜ私だけ土日が少ないの？」と言われる</div><p>夜勤回数や休日の休みが偏っていないか、人の目ですべて確かめるのは難しい。</p></div>
     </div>
     <p class="arrow">その組み合わせ、<em>ツールに任せてください。</em></p>
@@ -321,7 +380,7 @@
     <div class="sh">
       <div class="k">FEATURES</div>
       <h2>現場の決まりごとを守って、自動で組み上げる</h2>
-      <p>病棟で使っている記号・勤務帯・必要人数に合わせて設定できます。</p>
+      <p>病棟で使っている記号・勤務帯・必要人数・勤務時間に合わせて設定できます。</p>
     </div>
 
     <div class="feat">
@@ -331,6 +390,7 @@
         <p>「▶ 自動作成」を押すと、決まっているところ以外を自動で埋めます。気に入らなければ何度でも押し直せます。条件を満たせないときも、できるだけ近い表を作って理由を表示します。</p>
         <ul>
           <li>平日・休日ごとの必要人数を確保（看護職員・看護補助者を別々に）</li>
+          <li>休日の日勤は「必要人数以上」か「必要人数まで」を選べる</li>
           <li>看護職員の日勤・夜勤には看護師を必ず1名以上</li>
           <li>夜勤回数・公休数・土日祝の休みを、なるべく公平に</li>
           <li>前月末の勤務を引き継いで、月またぎの連勤もチェック</li>
@@ -338,26 +398,27 @@
       </div>
       <div class="vis">
         <div class="rules">
-          <div class="rule"><span class="ic">人</span>1日の必要人数<span class="seq"><b>4</b><b>3</b></span></div>
-          <div class="rule"><span class="ic">夜</span>夜勤の翌日に入る勤務<span class="seq"><b style="color:var(--night)">夜</b><b style="color:var(--night)">明</b><b style="color:var(--pink)">休</b></span></div>
+          <div class="rule"><span class="ic">人</span>必要人数（看護職員）<span class="seq" style="white-space:nowrap">日勤<b>7</b>（休日<b>4</b>）夜勤<b>3</b></span></div>
+          <div class="rule"><span class="ic">夜</span>夜勤の翌日・夜勤明けの翌日<span class="seq"><b style="color:var(--night)">夜</b><b style="color:var(--night)">明</b>→<b style="color:var(--night)">夜</b>か<b style="color:var(--pink)">休</b></span></div>
+          <div class="rule"><span class="ic">続</span>夜勤の連続の上限<span class="seq"><b>2</b>回まで</span></div>
           <div class="rule"><span class="ic">連</span>連続勤務の上限<span class="seq"><b>5</b>日</span></div>
-          <div class="rule"><span class="ic">回</span>夜勤回数の上限・夜勤できない人</div>
-          <div class="rule"><span class="ic">公</span>一人ひとりの公休数をそろえる</div>
+          <div class="rule"><span class="ic">休</span>希望のない連休の上限<span class="seq"><b>3</b>連休まで</span></div>
+          <div class="rule"><span class="ic">回</span>夜勤回数の上限（人ごと）<span class="seq">7回・3回…</span></div>
         </div>
-        <p class="note">最初は2交代（日・夜・明・休・有）。3交代の初期設定や、登録した院内様式にもボタンひとつで切り替えられます。</p>
+        <p class="note">上限の日数・回数は設定で変えられます。夜勤→夜勤明けのように翌日に続く組は、夜勤1回として数えます。</p>
       </div>
     </div>
 
     <div class="feat rev">
       <div class="txt">
         <div class="n">02 ／ 院内様式</div>
-        <h3>自分の病院の記号・ルールのまま使える</h3>
-        <p>勤務の記号・名称・時間・翌日のルールと必要人数を、病院で使っている形に合わせて設定。整えた設定は「院内様式」として登録しておけば、いつでもボタンひとつで呼び出せます。</p>
+        <h3>自分の病院の記号・時間のまま使える</h3>
+        <p>勤務の記号・名称・時間・翌日のルールと必要人数を、病院で使っている形に合わせて設定。延べ勤務時間数も、病院の勤務時間どおりに計算します。整えた設定は「院内様式」として登録すれば、いつでもボタンひとつで呼び出せます。</p>
         <ul>
-          <li>記号は3文字まで自由に（例：日→「D」、夜→「N」、休→「/」）</li>
+          <li>記号は3文字まで自由に（例：日勤→「日」や「D」、夜勤→「夜」や「N」）</li>
+          <li>早番・半日・時短など、勤務の種類はいくつでも追加</li>
           <li>記号を変えると、作成済みの勤務表もまとめて新しい表記に</li>
           <li>新しく作る病棟も院内様式で始まる</li>
-          <li>ファイルに書き出して、別のパソコンでも同じ様式を</li>
         </ul>
       </div>
       <div class="vis">
@@ -365,15 +426,16 @@
           <span style="color:var(--sub)">登録中の院内様式：</span><b>〇〇病院様式</b>
         </div>
         <table class="stbl">
-          <tr><th>記号</th><th>名称</th><th>時間</th><th>翌日に入る勤務</th></tr>
-          <tr><td><b>D</b></td><td>日勤</td><td>8h</td><td></td></tr>
-          <tr><td><b style="color:var(--night)">N</b></td><td>夜勤</td><td>16h</td><td>明</td></tr>
-          <tr><td><b style="color:var(--night)">明</b></td><td>夜勤明け</td><td>0h</td><td>/</td></tr>
-          <tr><td><b style="color:var(--pink)">/</b></td><td>公休</td><td>0h</td><td></td></tr>
-          <tr><td><b style="color:var(--pink)">有</b></td><td>有休</td><td>0h</td><td></td></tr>
+          <tr><th>記号</th><th>名称</th><th>時間</th><th>翌日のルール</th></tr>
+          <tr><td><b>日</b></td><td>日勤</td><td>8h</td><td></td></tr>
+          <tr><td><b style="color:var(--night)">夜</b></td><td>夜勤</td><td>16h</td><td>必ず明</td></tr>
+          <tr><td><b style="color:var(--night)">明</b></td><td>夜勤明け</td><td>0h</td><td>夜勤か休みだけ</td></tr>
+          <tr><td><b>早</b></td><td>早番</td><td>8h</td><td></td></tr>
+          <tr><td><b style="color:#7a4b00">半</b></td><td>午前半日</td><td>4h</td><td></td></tr>
+          <tr><td><b style="color:var(--pink)">休</b></td><td>公休</td><td>0h</td><td></td></tr>
         </table>
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px">
-          <span class="fakebtn p">院内様式にする</span><span class="fakebtn">院内様式として登録</span><span class="fakebtn">ファイルに書き出し</span>
+          <span class="fakebtn p">院内様式にする</span><span class="fakebtn">院内様式として登録</span><span class="fakebtn">＋ 時短・半日の勤務を追加</span>
         </div>
         <p class="note">表は設定の一例です。2交代・3交代・独自の勤務帯など、病院に合わせて組み立てられます。</p>
       </div>
@@ -387,8 +449,8 @@
         <ul>
           <li>「空欄だけ自動で埋める」「選択範囲だけ作り直す」</li>
           <li>クリック・ドラッグで入力、右クリックで勤務の一覧から選択</li>
-          <li><kbd>1</kbd>〜<kbd>9</kbd> の数字キーで入力、<kbd>Ctrl</kbd>+<kbd>Z</kbd> で元に戻す</li>
-          <li>今までのExcelの勤務表から <kbd>Ctrl</kbd>+<kbd>C</kbd>／<kbd>V</kbd> で貼り付け</li>
+          <li>キーボードだけでも入力：セルを選んで <kbd>1</kbd>〜<kbd>9</kbd> の数字キーを押すと、記号の並び順（<kbd>1</kbd>＝日、<kbd>2</kbd>＝夜…）の勤務が入り、次の日へ進む。<kbd>Ctrl</kbd>+<kbd>Z</kbd> で元に戻す</li>
+          <li>今までのExcelの勤務表から <kbd>Ctrl</kbd>+<kbd>C</kbd>／<kbd>V</kbd> で貼り付け（氏名の列ごとでも、日付がずれない）</li>
         </ul>
       </div>
       <div class="vis">
@@ -406,21 +468,28 @@
       <div class="txt">
         <div class="n">04 ／ 希望休</div>
         <h3>希望休の受付から反映まで、ひとつの画面で</h3>
-        <p>希望休カレンダーに入れた希望は、自動作成のときに優先して勤務表に入ります。紙やExcelで集めた希望表も、コピーして貼り付けるだけでまとめて取り込めます。</p>
+        <p>希望休カレンダーに入れた希望は、自動作成のときに優先して勤務表に入ります。<b>Excelで集めた希望表</b>はコピーして貼り付けるだけでまとめて取り込み。<b>紙の希望は、キーボードでカレンダーに打ち込みます</b>（紙を読み取って自動で取り込むことはできません）。</p>
         <ul>
+          <li>Excelの希望表は<b>日付の見出しに合わせて</b>取り込むので、No.や夜勤の有無の列があってもずれない</li>
+          <li><b>紙の希望はキーボードでカレンダーに打ち込む</b>：セルを選んで数字キー（<kbd>1</kbd>＝日、<kbd>4</kbd>＝休…）を押すと入力して次の日へ進むので、1人分ずつ横に打ち込める</li>
+          <li>取り込んだ希望を、そのまま勤務表にも書き込める</li>
           <li>職員ごとに「希望が通ったか」を一覧で確認</li>
           <li>休み希望が集中して人数が足りなくなる日は赤で表示</li>
-          <li>締切日を設定して、締切後の希望を区別</li>
         </ul>
       </div>
       <div class="vis">
-        <div class="cal">
-          <div class="h">月</div><div class="h">火</div><div class="h">水</div><div class="h">木</div><div class="h">金</div><div class="h" style="color:#1f5fd0">土</div><div class="h" style="color:#d02020">日</div>
-          <div class="d">1</div><div class="d">2<b>休</b></div><div class="d">3</div><div class="d">4</div><div class="d">5<b>有</b></div><div class="d">6</div><div class="d">7</div>
-          <div class="d">8</div><div class="d">9</div><div class="d">10<b>休</b></div><div class="d">11</div><div class="d hot">12<b>休</b></div><div class="d hot">13<b>休</b></div><div class="d">14</div>
-          <div class="d">15</div><div class="d late">16<b>休</b></div><div class="d">17</div><div class="d">18</div><div class="d">19</div><div class="d">20</div><div class="d">21<b>有</b></div>
-        </div>
-        <p class="note">赤い背景＝休み希望が集中している日。赤い点線＝勤務表が希望と違う勤務になっている日。</p>
+        <table class="wg" aria-label="希望休カレンダーの画面イメージ">
+          <tr><th class="who">氏名</th><th>1<br>月</th><th>2<br>火</th><th>3<br>水</th><th>4<br>木</th><th>5<br>金</th><th class="sat">6<br>土</th><th class="sun">7<br>日</th><th>8<br>月</th><th class="n">希望<br>日数</th></tr>
+          <tr><td class="who">佐藤 美咲</td><td></td><td class="O">休</td><td></td><td></td><td class="O">有</td><td></td><td></td><td></td><td class="n">2</td></tr>
+          <tr><td class="who">鈴木 健太</td><td></td><td></td><td></td><td></td><td></td><td class="O">休</td><td class="O ng">休</td><td></td><td class="n">2</td></tr>
+          <tr><td class="who">高橋 由美</td><td></td><td></td><td class="O">休</td><td></td><td></td><td class="O">休</td><td></td><td></td><td class="n">2</td></tr>
+          <tr><td class="who">田中 直子</td><td></td><td></td><td></td><td></td><td></td><td class="O">休</td><td></td><td class="O">有</td><td class="n">2</td></tr>
+          <tr><td class="who">伊藤 和也</td><td></td><td></td><td></td><td class="O">休</td><td></td><td></td><td></td><td></td><td class="n">1</td></tr>
+          <tr class="sum first"><td class="who">休み希望の人数</td><td></td><td>1</td><td>1</td><td>1</td><td>1</td><td class="over">3</td><td>1</td><td>1</td><td></td></tr>
+          <tr class="sum"><td class="who">休める人数の目安</td><td>2</td><td>2</td><td>2</td><td>2</td><td>2</td><td>2</td><td>2</td><td>2</td><td></td></tr>
+        </table>
+        <p class="note">記号を選んで、表をクリック・ドラッグで入力（勤務表と同じ操作）。<span style="color:#d93636;font-weight:700">赤い数字</span>＝休める人数を超えて希望が集中している日。<span style="border:1.5px dashed #d93636;padding:0 3px">赤い点線</span>＝勤務表が希望と違う勤務になっている日。</p>
+        <div class="guard"><b>🔒 希望の日は守られます</b><br>勤務表をドラッグで塗っても、希望の日は変わりません。どうしても変えるときは「希望の日です。変えますか？」と確認が出ます。</div>
       </div>
     </div>
 
@@ -431,7 +500,7 @@
         <p>作成用では希望の印・人数不足・必要人数などを確認しながら作業。提出用に切り替えると、それらの印が一切出ないきれいな表になり、そのまま印刷・Excel出力してスタッフに配れます。</p>
         <ul>
           <li>Excel出力はA4などの用紙サイズに合わせて自動で調整</li>
-          <li>選んだ週の「週間予定」をA4縦1枚のExcelで出力</li>
+          <li>「週間予定」をExcelで出力。1週ずつでも、<b>1か月分まとめて</b>でも（印刷すると1週ずつA4縦1枚）。1人1行の「1行タイプ」と、手書き用の空き行が付いた「2行タイプ」を選べる</li>
           <li>各職員の下に記入用の空き行を入れる2段組みにも対応</li>
         </ul>
       </div>
@@ -473,7 +542,7 @@
         <div class="ver"><span class="badge final">第2版 確定</span><span class="badge changed">確定後に2件変更</span></div>
         <table>
           <tr><td>12/14 09:12</td><td>佐藤 美咲 ・ 18日　<span class="chgv"><s>日</s> → 有</span><br><span style="color:var(--sub);font-size:12px">変更者：病棟管理者</span></td></tr>
-          <tr><td>12/14 09:13</td><td>田中 直子 ・ 18日　<span class="chgv"><s>休</s> → 日</span><br><span style="color:var(--sub);font-size:12px">変更者：病棟管理者</span></td></tr>
+          <tr><td>12/14 09:13</td><td>田中 直子 ・ 18日　<span class="chgv"><s>休</s> → 短</span><br><span style="color:var(--sub);font-size:12px">変更者：病棟管理者</span></td></tr>
           <tr><td>12/01 17:40</td><td><b>第2版を確定</b></td></tr>
         </table>
       </div>
@@ -481,42 +550,79 @@
   </div>
 </section>
 
+<!-- WORK STYLE -->
+<section class="alt" id="workstyle">
+  <div class="wrap">
+    <div class="sh">
+      <div class="k">WORK STYLE</div>
+      <h2>一人ひとりの働き方に、そのまま合わせる</h2>
+      <p>時短・半日・パート・派遣・夜専の人も、職員ごとに設定するだけ。<b>曜日を固定する人</b>も、<b>曜日は決めず「週に○回」の人</b>も、自動作成がその人の決まりを守って組みます。</p>
+    </div>
+
+    <div class="feat">
+      <div class="txt">
+        <div class="n">07 ／ 人ごとの設定<span class="new">NEW</span></div>
+        <h3>「水・金だけ」も「週に3回」も、そのまま反映</h3>
+        <ul>
+          <li><b>時短・半日勤務</b>：日勤の代わりに「短」「半」などを入れ、日勤の人数に1人・0.5人として数える</li>
+          <li><b>曜日の決まり</b>：「水・金は半日」「土日は休み」を曜日ごとに。まとめて指定するボタンも</li>
+          <li><b>夜勤に入れる曜日</b>：「夜勤は金・土だけ」のように、人ごとに曜日を絞れる</li>
+          <li><b>夜勤の上限</b>：7回・3回など、人ごとに回数を設定</li>
+          <li><b>週に○回</b>：曜日は決めず「週3回」「夜勤は週2回」のように回数だけ指定。どの曜日に入れるかは自動で選ぶ（曜日の決まりと組み合わせも可）</li>
+          <li><b>パート・派遣・夜専は「公休なし」</b>：勤務の日だけを入れ、ほかの日は空欄のまま。夜専は夜勤だけを入れる</li>
+        </ul>
+      </div>
+      <div class="vis">
+        <table class="wk">
+          <tr><th></th><th>月</th><th>火</th><th>水</th><th>木</th><th>金</th><th class="sat">土</th><th class="sun">日</th></tr>
+          <tr><td class="who">田中 直子<small>時短・平日のみ</small></td><td>短</td><td>短</td><td>短</td><td>短</td><td>短</td><td class="O">休</td><td class="O">休</td></tr>
+          <tr><td class="who">伊藤 和也<small>パート・水金は半日</small></td><td class="e"></td><td class="e"></td><td class="D">半</td><td class="e"></td><td class="D">半</td><td class="e"></td><td class="e"></td></tr>
+          <tr><td class="who">高橋 由美<small>夜勤は金・土だけ</small></td><td class="no"></td><td class="no"></td><td class="no"></td><td class="no"></td><td class="B">夜</td><td class="C">明</td><td class="O">休</td></tr>
+          <tr><td class="who">山本 恵<small>派遣・週3回（曜日は自動）</small></td><td>日</td><td class="e"></td><td class="e"></td><td>日</td><td>日</td><td class="e"></td><td class="e"></td></tr>
+          <tr><td class="who">中村 真理<small>夜専・夜勤は週2回</small></td><td class="B">夜</td><td class="C">明</td><td class="e"></td><td class="B">夜</td><td class="C">明</td><td class="e"></td><td class="e"></td></tr>
+        </table>
+        <p class="note">斜線＝夜勤に入れない曜日。空欄＝勤務なし（パート・派遣・夜専は公休を入れません）。曜日を固定する人と、回数だけ決める人を同じ病棟で組み合わせられます。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
 <!-- MORE -->
-<section class="alt">
+<section>
   <div class="wrap">
     <div class="sh">
       <div class="k">AND MORE</div>
       <h2>病棟運営の「あると助かる」も</h2>
     </div>
     <div class="more">
+      <div class="card"><div class="ic">🔍</div><h3>全員分を一画面で</h3><p>「全員が入る大きさ」で、職員全員・月末までを画面に合わせて表示。「表だけ大きく表示」で画面いっぱいにもできます。</p></div>
+      <div class="card"><div class="ic">✚</div><h3>行と列を取り違えない</h3><p>マウスを置いたセルの人と日付を十字に色付けし、「氏名　1月3日(水)」と表示。入力する場所を間違えません。</p></div>
       <div class="card"><div class="ic">📅</div><h3>委員会・行事を自動で配置</h3><p>「毎月第2火曜」のように登録すれば、月を変えても自動でその日に表示。出席者を日勤に入れることもできます。</p></div>
       <div class="card"><div class="ic">🏥</div><h3>複数の病棟を切り替え</h3><p>職員・勤務の種類・必要人数・勤務表を病棟ごとに別々に保存。画面左上ですぐ切り替えられます。</p></div>
-      <div class="card"><div class="ic">🌙</div><h3>夜勤専従・応援・パートにも</h3><p>夜勤の有無、夜勤専従、応援ナース・パート・派遣を区別。一人ずつ夜勤上限や公休数も設定できます。</p></div>
-      <div class="card"><div class="ic">📋</div><h3>名簿はコピーで一括登録</h3><p>Excelの名簿から名前をコピーして貼り付けるだけ。職種と夜勤の可否をまとめて設定できます。</p></div>
+      <div class="card"><div class="ic">📋</div><h3>名簿はコピーで一括登録</h3><p>Excelの「氏名｜夜勤の有無｜夜勤上限」をそのまま貼り付けて登録。最初のサンプル職員とも入れ替えられます。</p></div>
       <div class="card"><div class="ic">🎌</div><h3>祝日も自動で反映</h3><p>祝日・振替休日を自動で判定して休日の配置に。日付をクリックして平日／休日の配置を切り替えることもできます。</p></div>
-      <div class="card"><div class="ic">💾</div><h3>自動保存とバックアップ</h3><p>入力するたびに自動で保存。「ファイルにも保存」で保存先にUSBメモリを選べば、別のパソコンで読み込んで続きができます。</p></div>
     </div>
   </div>
 </section>
 
 <!-- STEPS -->
-<section id="steps">
+<section class="alt" id="steps">
   <div class="wrap">
     <div class="sh">
       <div class="k">HOW TO USE</div>
       <h2>はじめての月も、4ステップで</h2>
     </div>
     <div class="steps">
-      <div class="step"><h3>勤務の種類と人数を設定</h3><p>2交代・3交代から選ぶか、病院の記号に合わせて設定し、平日と休日の必要人数を入れます。院内様式として登録すれば次からはボタンひとつ。</p></div>
-      <div class="step"><h3>職員を登録</h3><p>名前・職種・夜勤の可否を登録。Excelの名簿から貼り付けても登録できます。</p></div>
-      <div class="step"><h3>希望休・決まった予定を入力</h3><p>希望休や研修などを先に入れておきます。入れたセルは固定されます。</p></div>
+      <div class="step"><h3>勤務の種類と人数を設定</h3><p>病院の記号・勤務時間に合わせて設定し、平日と休日の必要人数を入れます。院内様式として登録すれば次からはボタンひとつ。</p></div>
+      <div class="step"><h3>職員を登録</h3><p>Excelの名簿から貼り付けて一括登録。時短・パート・夜専、曜日の決まり・週に○回・夜勤の上限も人ごとに設定します。</p></div>
+      <div class="step"><h3>希望休を入れる</h3><p>Excelの希望表は貼り付けて取り込み。<b>紙の希望は、キーボードでカレンダーに打ち込みます。</b>決まっている研修なども先に入れておきます。</p></div>
       <div class="step"><h3>「自動作成」して仕上げ</h3><p>自動で埋めたら、チェック結果を見て手直し。確定して印刷・Excel出力。</p></div>
     </div>
   </div>
 </section>
 
 <!-- ENV -->
-<section class="alt" id="env">
+<section id="env">
   <div class="wrap">
     <div class="sh">
       <div class="k">REQUIREMENTS</div>
@@ -524,30 +630,43 @@
       <p>URLを開くか、ファイルをひとつ開くだけ。ソフトのインストールやアカウント登録はいりません。</p>
     </div>
     <div class="env">
-      <div><span class="big">🖥️</span><b>インストール不要</b><p>URLをブラウザで開くだけ。HTMLファイル（index.html）をダブルクリックしても動きます。</p></div>
-      <div><span class="big">🔒</span><b>データは手元に</b><p>入力したデータはそのパソコンのブラウザの中に保存されます。</p></div>
-      <div><span class="big">📶</span><b>ネット接続なしでも</b><p>外部のサービスを使わないので、院内のネットワーク環境でも使えます。</p></div>
+      <div><span class="big">🖥️</span><b>インストール不要</b><p>URLをブラウザ（Chrome・Edge）で開くだけ。HTMLファイル（index.html）をダブルクリックしても動きます。</p></div>
+      <div><span class="big">🔒</span><b>データは手元に</b><p>入力したデータはそのパソコンのブラウザの中に保存。外部のサーバーには送りません。</p></div>
+      <div><span class="big">📶</span><b>ネット接続なしでも</b><p>外部のサービスを使わないので、インターネットにつながらない院内のパソコンでも使えます。</p></div>
       <div><span class="big">📊</span><b>Excelソフトがなくても出力</b><p>Excel形式（.xlsx）のファイルをツールだけで作成します。</p></div>
+    </div>
+
+    <div class="flow" aria-label="USBメモリで別のパソコンへ移す流れ">
+      <div class="box"><b>① いつものパソコン</b><span>「ファイルにも保存」→ 保存先に<b style="display:inline;font-size:inherit">USBメモリ</b>を選ぶ</span></div>
+      <div class="to">→</div>
+      <div class="box"><b>② 別のパソコン</b><span>同じURL（またはUSBの index.html）でツールを開く</span></div>
+      <div class="to">→</div>
+      <div class="box"><b>③ 続きから作業</b><span>設定タブの「バックアップを読み込み」でUSBのファイルを選ぶ</span></div>
     </div>
   </div>
 </section>
 
 <!-- FAQ -->
-<section id="faq">
+<section class="alt" id="faq">
   <div class="wrap">
     <div class="sh">
       <div class="k">FAQ</div>
       <h2>よくある質問</h2>
     </div>
     <div class="faq">
-      <details><summary>病院で使っている記号（D・N・/ など）で作れますか？</summary><p>はい。勤務の記号・名称は3文字まで自由に変えられます。記号を変えると、作成済みの勤務表・必要人数・翌日のルールもまとめて新しい表記に置き換わります。整えた設定は「院内様式」として登録でき、ファイルに書き出せば別のパソコンでも同じ様式を使えます。</p></details>
-      <details><summary>病棟やパソコンが変わるたびに、設定をやり直す必要はありますか？</summary><p>ありません。院内様式として登録しておけば、新しく作る病棟は院内様式で始まります。別のパソコンでは「院内様式をファイルに書き出し」で作ったファイルを読み込むだけで、同じ勤務の種類と必要人数を使えます（勤務表や職員のデータは含まれません）。</p></details>
-      <details><summary>人数が足りず、条件をすべて満たせないときはどうなりますか？</summary><p>できるだけ条件に近い勤務表を作り、「チェック結果」に人数不足・連勤・公休数のずれなどの理由を表示します。集計行では不足している日が赤くなります。</p></details>
-      <details><summary>別のパソコンでも続きを作業できますか？</summary><p>できます。USBメモリを使う手順は次のとおりです（全病棟のデータがまとめて移ります）。</p><ol style="margin:0 0 8px;padding-left:22px;line-height:1.8"><li>今のパソコンで「ファイルにも保存」を押し、保存先にUSBメモリを選ぶ（Chrome・Edge。ほかのブラウザでは「ダウンロード」フォルダに保存されるので、USBへコピー）</li><li>別のパソコンでツールを開く（いつものURLを開く、またはUSBにコピーした index.html をダブルクリック）</li><li>設定タブの「バックアップを読み込み」で、USBのいちばん新しい日付のファイルを選ぶ</li></ol><p>読み込むと、そのパソコンにあったデータは全部置き換わります。2台で使うときは、作業を終えるたびにUSBへ保存して、交互に使ってください。</p></details>
+      <details><summary>病院で使っている記号（D・N・/ など）で作れますか？</summary><p>はい。勤務の記号・名称は3文字まで自由に変えられ、勤務時間も病院の時間どおりに設定できます（延べ時間数もその時間で計算）。記号を変えると、作成済みの勤務表・必要人数・翌日のルールもまとめて新しい表記に置き換わります。</p></details>
+      <details><summary>時短勤務・半日勤務・パートの人がいても使えますか？</summary><p>使えます。設定タブの「＋ 時短・半日の勤務を追加」で勤務を作り、職員タブでその人の「日勤の代わり」に選びます。日勤の必要人数には時短＝1人、半日＝0.5人として数えます。パート・派遣・夜専は最初から「公休なし」で、勤務の日だけを入れ、ほかの日は空欄のままにします。</p></details>
+      <details><summary>パートや夜専で、曜日は決めずに「週に○回」だけ決めたい人もいます</summary><p>職員タブの「公休なし」の下にある「<b>週に○回</b>」に回数を入れてください。自動作成が、週（月〜日）ごとにその回数だけ勤務の日を選んで入れます（夜専は夜勤の回数）。「土日は休み」「水曜は必ず」などの曜日の決まりと組み合わせることもできます。曜日を固定している人と、回数だけ決めている人を、同じ病棟で一緒に使えます。月初・月末の短い週は、日数に合わせて回数を減らします。</p></details>
+      <details><summary>「水・金だけ勤務」のように曜日が決まっている人は？</summary><p>職員タブの「曜日の決まり」で、曜日ごとに勤務や休みを選べます。「曜日をまとめて指定」で、勤務を選んで曜日にチェックするだけでも設定できます。夜勤だけ曜日を絞りたいときは「夜勤に入れる曜日」にチェックを入れます。手で入れた勤務と希望のほうが優先です。</p></details>
+      <details><summary>夜勤明けの翌日や、連休の長さも決められますか？</summary><p>はい。夜勤明けの勤務に「翌日は夜勤か休みだけ」を付けると、翌日に日勤が入りません。ほかにも、夜勤の連続（例：2回まで）、連続勤務（例：5日まで）、希望のない連休（例：3連休まで）の上限を設定タブで決められます。</p></details>
+      <details><summary>マウスを使わず、キーボードだけで入力できますか？</summary><p>できます（勤務表・希望休カレンダーのどちらでも）。セルを1回クリックして選び、数字キーを押すと勤務が入って、自動で次の日（右のセル）に進みます。数字は画面上の記号の並び順で、各記号の左上に小さく書いてあります（初期設定では <kbd>1</kbd>＝日、<kbd>2</kbd>＝夜、<kbd>3</kbd>＝明、<kbd>4</kbd>＝休、<kbd>5</kbd>＝有）。紙の勤務表を見ながら1人分を横に打ち込むときに便利です。</p><ul class="keys"><li>矢印キー（<kbd>↑</kbd> <kbd>↓</kbd> <kbd>←</kbd> <kbd>→</kbd>）：セルを移動</li><li><kbd>Shift</kbd>＋矢印：範囲を選ぶ（そのまま数字キーで、まとめて入力）</li><li><kbd>Delete</kbd>：消す　／　<kbd>Ctrl</kbd>+<kbd>Z</kbd>：元に戻す</li><li>記号がアルファベットの勤務は、そのキー（例：<kbd>D</kbd>）でも入力できます</li></ul></details>
+      <details><summary>人数が足りず、条件をすべて満たせないときはどうなりますか？</summary><p>できるだけ条件に近い勤務表を作り、「チェック結果」に人数不足・連勤・連休・公休数のずれなどの理由を表示します。集計行では不足している日が赤くなります。</p></details>
+      <details><summary>紙に書いてもらった希望休は、取り込めますか？</summary><p>紙の希望は、<b>キーボードでカレンダーに打ち込みます</b>。紙を読み取って自動で取り込む機能はありません。セルを1回クリックして選び、数字キー（画面の記号の左に小さく書いてある数字）を押すと希望が入って次の日へ進むので、紙を見ながら1人分ずつ横に打ち込めます。マウスを置いたセルは人と日付が十字に色付くので、行や列をまちがえにくくなっています。人数が多い場合は、いったんExcelの希望表に打ち込んでから、まとめて貼り付けて取り込むこともできます。</p></details>
+      <details><summary>今までExcelで作っていた勤務表や希望表は使えますか？</summary><p>使えます。Excelの表を、日付の見出し行ごとコピーして貼り付けてください。日付の見出しに合わせて取り込むので、氏名と1日の間にNo.や夜勤の有無の列があっても日付がずれません。氏名の列ごとコピーすれば、氏名で職員を合わせて入れます。</p></details>
+      <details><summary>別のパソコンでも続きを作業できますか？</summary><p>できます。USBメモリを使う手順は次のとおりです（全病棟のデータがまとめて移ります）。</p><ol><li>今のパソコンで「ファイルにも保存」を押し、保存先にUSBメモリを選ぶ（Chrome・Edge。ほかのブラウザでは「ダウンロード」フォルダに保存されるので、USBへコピー）</li><li>別のパソコンでツールを開く（いつものURLを開く、またはUSBにコピーした index.html をダブルクリック）</li><li>設定タブの「バックアップを読み込み」で、USBのいちばん新しい日付のファイルを選ぶ</li></ol><p>読み込むと、そのパソコンにあったデータは全部置き換わります。2台で使うときは、作業を終えるたびにUSBへ保存して、交互に使ってください。</p></details>
       <details><summary>URLで開いたときとファイルで開いたときで、違いはありますか？</summary><p>機能は同じです。ただし、データはそれぞれ別々に保存されます（同じパソコンでも、URLで入力した内容はファイル版には出てきません）。切り替えるときは「ファイルにも保存」→「バックアップを読み込み」でデータを移してください。インターネットにつながっていないパソコンでは、ファイル版（index.html）を使います。</p></details>
       <details><summary>「ファイルにも保存」で作ったファイルを開くと、記号や英数字ばかりです</summary><p>このファイルは、ツールに読み込み直すためのデータです。開いて見るものではありません。勤務表を見る・配るときは「Excelに出力」か「印刷」を使ってください。</p></details>
       <details><summary>ブラウザの履歴を消すとデータはどうなりますか？</summary><p>データはブラウザの中に保存されているため、ブラウザのデータを消去すると消えてしまいます。ときどき「ファイルにも保存」でバックアップを書き出しておくと安心です。</p></details>
-      <details><summary>今までExcelで作っていた勤務表は使えますか？</summary><p>Excelの勤務表を範囲選択してコピーし、ツールの勤務表に貼り付けられます。希望表も「1列目に氏名、2列目から1日〜月末」の形で貼り付ければ取り込めます。</p></details>
       <details><summary>前の月の勤務との続きはどう扱われますか？</summary><p>前月をツールで作っていれば、前月末の勤務を自動で引き継ぎます。まだ作っていない場合は、勤務表の灰色の「前月」欄に手入力できます。</p></details>
     </div>
   </div>
@@ -558,7 +677,7 @@
   <div class="wrap">
     <h2>来月の勤務表から、はじめてみませんか</h2>
     <p>サンプルの職員が入った状態で開くので、まずは「自動作成」を押してみてください。</p>
-    <a class="btn" href="../public/index.html">▶ 勤務表 自動作成ツールを開く</a>
+    <a class="btn" href="https://yumeutsutsustudio-stack.github.io/shift/">▶ 勤務表 自動作成ツールを開く</a>
   </div>
 </div>
 
